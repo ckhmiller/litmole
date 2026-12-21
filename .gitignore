@@ -12,6 +12,7 @@
 *.pem
 *.key
 institution.json
+fallbacks.json
 credentials*.json
 secrets*.json
 .playwright-mcp/

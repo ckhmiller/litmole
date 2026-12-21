@@ -30,11 +30,18 @@ class LitTests(unittest.TestCase):
         self.response = self.conn.getresponse.return_value
         self.response.status = 200
 
-    def invoke(self, *args):
-        output = io.StringIO()
+    def invoke(self, *args, output=None):
+        output = output or io.StringIO()
         with patch.object(sys, "argv", ["lit.py", *args]), contextlib.redirect_stdout(output):
             lit.main()
         return output.getvalue()
+
+    def assert_fallback_rejected(self, *args):
+        output = io.StringIO()
+        with contextlib.redirect_stderr(output), self.assertRaises(SystemExit) as error:
+            self.invoke("fallback", *args, output=output)
+        self.assertNotIn("secret", output.getvalue())
+        self.assertNotIn("secret", str(error.exception))
 
     def query(self, payload, *args):
         self.response.read.return_value = json.dumps(payload).encode()
@@ -62,6 +69,7 @@ class LitTests(unittest.TestCase):
         self.https.assert_not_called()
 
     def test_doctor_checks_all_apis_even_after_errors(self):
+        self.invoke("fallback", "set", "https://private-library.example/search?q={doi}")
         self.keys.side_effect = lambda name: ("private-" + name, "environment")
         def response(status, payload):
             result = Mock(status=status)
@@ -182,6 +190,13 @@ class LitTests(unittest.TestCase):
         self.keys.assert_not_called()
         self.conn.request.assert_not_called()
 
+    def test_pagination_fields_are_not_credentials(self):
+        portal = "https://library.example/catalog?pageToken=next"
+        self.invoke("institution", "Library", "--portal", portal)
+        self.assertEqual(lit.access("10.1234/test")["portal"], portal)
+        params = lit.query_params("crossref", ["next_page_token=next"])
+        self.assertEqual(params["next_page_token"], "next")
+
     def test_openalex_combined_filter_and_cursor(self):
         combined = "cites:W1,from_publication_date:2020-01-01"
         payload = {"meta": {"count": 17, "next_cursor": "cursor+/="}, "results": [{"id": "W8"}]}
@@ -279,6 +294,108 @@ class LitTests(unittest.TestCase):
         self.assertEqual(parse_qs(lookup.query)["rft_id"], ["info:doi/" + doi])
         self.assertEqual(result, {"name": "学校", "portal": portal, "openurl": resolver,
                                   "article": "https://doi.org/" + doi})
+
+    def test_ordered_fallbacks_survive_institution_change_and_expand_doi_offline(self):
+        query = "https://private-library.example/search?type=paper&q={doi}"
+        path = "https://archive.example:8443/pdf/{doi_path}"
+        home = "https://catalog.example/"
+        self.invoke("institution", "旧单位")
+        self.invoke("fallback", "set", query, home)
+        self.invoke("fallback", "add", path)
+        self.invoke("institution", "新单位")
+        self.assertEqual(json.loads(self.invoke("fallback", "list")),
+                         {"mode": "custom", "sites": [query, home, path]})
+        doi = "10.1234/a+b/c%2F?#&="
+        result = json.loads(self.invoke("access", "https://doi.org/" + quote(doi) + "?ref=old"))
+        self.assertEqual(result["name"], "新单位")
+        self.assertEqual(result["fallbacks"], [
+            {"mode": "direct", "url": query.replace("{doi}", quote(doi, safe=""))},
+            {"mode": "search", "url": home},
+            {"mode": "direct", "url": path.replace("{doi_path}", quote(doi, safe="/"))},
+        ])
+        self.keys.assert_not_called()
+        report = self.invoke("doctor")
+        self.assertNotIn("private-library", report)
+        self.assertEqual(json.loads(report)["fallbacks"], {"mode": "custom", "count": 3})
+        self.https.assert_not_called()
+
+    def test_fallback_replacement_removal_disable_and_reset(self):
+        first, second = "https://one.example/", "https://two.example/"
+        doi = "10.1234/test"
+        self.assertEqual(json.loads(self.invoke("fallback", "list"))["mode"], "default")
+        self.invoke("fallback", "add", first)
+        self.invoke("fallback", "set", second, first)
+        for index in ("0", "3"):
+            with self.assertRaises(SystemExit):
+                self.invoke("fallback", "remove", index)
+        self.invoke("fallback", "remove", "1")
+        self.assertEqual(json.loads(self.invoke("fallback", "list"))["sites"], [first])
+        self.invoke("fallback", "remove", "1")
+        self.assertEqual(lit.access(doi)["fallbacks"], [])
+        self.invoke("fallback", "add", second)
+        self.invoke("fallback", "disable")
+        self.assertEqual(json.loads(self.invoke("fallback", "list")), {"mode": "disabled", "sites": []})
+        self.assertEqual(lit.access(doi)["fallbacks"], [])
+        self.invoke("fallback", "reset")
+        self.assertNotIn("fallbacks", lit.access(doi))
+
+    def test_invalid_fallbacks_never_replace_existing_sites(self):
+        first, second = "https://one.example/", "https://two.example/"
+        self.invoke("fallback", "set", first)
+        config = lit.PROFILE.with_name("fallbacks.json")
+        saved = config.read_bytes()
+        credential_fields = ("refresh_token", "auth_token", "session_token", "X-API-Key", "id_token",
+                             "api_token", "ReFrEsH-ToKeN", "session%5Ftoken", "x_api_key",
+                             "session_id", "session-id", "x_amz_signature")
+        for url in ("http://library.example", "https://user:secret@library.example/",
+                    "https://library.example/?api_key=secret", "https://library.example:65536/",
+                    "https://library.example/?X-Amz-Signature=secret", "https://library.example/?sig=secret",
+                    "https://library.example/?%74oken=secret", "https://library.example/#token=secret",
+                    *(f"https://library.example/?q={{doi}}&{key}=secret" for key in credential_fields),
+                    "https://library.example/?{doi}=x", "https://library.example/\n{doi}",
+                    "https://{doi}.example/", "https://library.example/{unknown}", second):
+            with self.subTest(url=url):
+                self.assert_fallback_rejected("set", second, url)
+                self.assertEqual(config.read_bytes(), saved)
+        with self.assertRaises(SystemExit):
+            self.invoke("fallback", "add", second, first)
+        self.assertEqual(config.read_bytes(), saved)
+        self.https.assert_not_called()
+
+    def test_broken_fallback_config_blocks_default_until_reset(self):
+        config = lit.PROFILE.with_name("fallbacks.json")
+        self.invoke("fallback", "set", "https://private-library.example/")
+        for contents in (config.read_bytes().replace(b"https:", b"http:"), b"{", b"null", b"[123]",
+                         b'["https://library.example/?refresh_token=secret"]'):
+            config.write_bytes(contents)
+            report = self.invoke("doctor")
+            self.assertNotIn("secret", report)
+            self.assertEqual(json.loads(report)["fallbacks"]["mode"], "invalid")
+            output = self.invoke("access", "10.1234/test")
+            self.assertNotIn("secret", output)
+            result = json.loads(output)
+            self.assertEqual(result["fallbacks"], [])
+            self.assertIn("fallback_error", result)
+            self.assert_fallback_rejected("list")
+            self.assert_fallback_rejected("add", "https://another.example/")
+            self.assertEqual(config.read_bytes(), contents)
+        self.invoke("fallback", "reset")
+        self.assertNotIn("fallbacks", lit.access("10.1234/test"))
+        self.https.assert_not_called()
+
+    def test_missing_fallback_target_does_not_restore_default(self):
+        self.invoke("fallback", "disable")
+        # Simulate a dangling link without needing symlink privileges on Windows.
+        with patch.object(Path, "read_text", side_effect=FileNotFoundError):
+            self.assertEqual(lit.doctor()["fallbacks"]["mode"], "invalid")
+            result = lit.access("10.1234/test")
+            self.assertEqual(result["fallbacks"], [])
+            self.assertIn("fallback_error", result)
+
+    def test_institution_cannot_supply_unvalidated_fallbacks(self):
+        lit.PROFILE.write_text('{"name":"School","fallbacks":[{"url":"https://unselected.example/"}],'
+                               '"fallback_error":"stale"}', encoding="utf-8")
+        self.assertEqual(lit.access("10.1234/test"), {"name": "School", "article": "https://doi.org/10.1234/test"})
 
     def test_institution_replaced_and_no_key_in_url(self):
         self.invoke("institution", "旧单位", "--portal", "https://old.example", "--federation", "Old")

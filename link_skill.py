@@ -10,7 +10,7 @@ from uuid import uuid4
 
 
 NAME = "litmole"
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 SOURCE = Path(__file__).resolve().parent / ".agents" / "skills" / NAME
 REQUIRED_FILES = (
     "SKILL.md",

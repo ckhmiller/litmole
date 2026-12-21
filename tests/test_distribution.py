@@ -2,6 +2,7 @@
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -18,6 +19,17 @@ class Distribution(unittest.TestCase):
         cls.output = Path(cls.enterClassContext(TemporaryDirectory())) / "release"
         cls.prefix = f"{NAME}-{VERSION}"
         build_release.build(cls.output)
+
+    def test_installation_links_and_filenames_match_release(self):
+        for name in ("README.md", "README.en.md", "INSTALL.md", "RELEASE.md"):
+            with self.subTest(document=name):
+                doc = (build_release.ROOT / name).read_text(encoding="utf-8")
+                tags = re.findall(rf"/{NAME}/(?:blob|tree|releases/(?:download|tag))/(v[\w.-]+)", doc)
+                self.assertEqual(set(tags), {f"v{VERSION}"})
+                installers = re.findall(rf"{NAME}-[\w.-]+\.pyz", doc)
+                self.assertEqual(set(installers), {f"{self.prefix}.pyz"})
+                if name == "RELEASE.md":
+                    self.assertIn(f"{self.prefix}-source.zip", doc)
 
     def test_release_contents_and_checksums(self):
         expected = {f"{NAME}.zip", f"{self.prefix}.pyz", f"{self.prefix}-source.zip"}
@@ -48,7 +60,8 @@ class Distribution(unittest.TestCase):
             root = Path(temp) / self.prefix
             output = root / "release files"
             for name in (".env", "output/pdf/private.pdf", "tests/test_private.py",
-                         f".agents/skills/{NAME}/scripts/institution.json"):
+                         f".agents/skills/{NAME}/scripts/institution.json",
+                         f".agents/skills/{NAME}/scripts/fallbacks.json"):
                 private = root / name
                 private.parent.mkdir(parents=True, exist_ok=True)
                 private.write_text("private fixture", encoding="utf-8")

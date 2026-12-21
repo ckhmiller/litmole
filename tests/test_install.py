@@ -45,7 +45,7 @@ class Installer(unittest.TestCase):
             [sys.executable, "-B", str(installer or self.pyz), *args], env=self.env,
             cwd=self.project, capture_output=True, stdin=subprocess.DEVNULL, timeout=15,
         )
-        for value in (*KEYS.values(), "private-institution"):
+        for value in (*KEYS.values(), "private-institution", "private-library.example"):
             self.assertNotIn(value.encode(), result.stdout + result.stderr)
         self.assertEqual(result.returncode, code, result.stderr.decode("utf-8", "replace"))
         if code:
@@ -58,11 +58,15 @@ class Installer(unittest.TestCase):
         profile = self.home / "literature-research" / "institution.json"
         profile.parent.mkdir()
         profile.write_text('{"name":"private-institution"}', encoding="utf-8")
+        sites = profile.with_name("fallbacks.json")
+        original = b'["https://private-library.example/search?q={doi}"]'
+        sites.write_bytes(original)
         report = self.invoke()
         self.assertEqual((report["skill"], report["version"], report["installation"]),
                          (NAME, VERSION, "installed"))
         self.assertEqual(Path(report["location"]), self.dest)
         self.assertEqual(report["institution"], "configured")
+        self.assertEqual(report["fallbacks"], {"mode": "custom", "count": 1})
         self.assertCountEqual(report["apis"], SERVICES)
         for service, info in report["apis"].items():
             self.assertEqual(info["env"], service.upper() + "_API_KEY")
@@ -75,6 +79,30 @@ class Installer(unittest.TestCase):
             self.assertFalse(copy.samefile(SOURCE / relative))
         self.assertEqual(self.invoke("--check")["installation"], "verified")
         self.assertEqual(self.invoke(installer=ROOT / "install.py")["installation"], "verified")
+        self.assertEqual(sites.read_bytes(), original)
+
+    def test_same_name_upgrade_after_backing_up_the_previous_copy(self):
+        self.invoke()
+        old = b"# LitMole v1.1.0\n"
+        (self.dest / "SKILL.md").write_bytes(old)
+        settings = self.home / "literature-research"
+        settings.mkdir()
+        profile = b'{"name":"private-institution"}'
+        (settings / "institution.json").write_bytes(profile)
+        (settings / "fallbacks.json").write_bytes(b"[]\n")
+
+        self.invoke("--check", code=1)
+        self.invoke(code=1)
+        self.assertEqual((self.dest / "SKILL.md").read_bytes(), old)
+        backup = self.root / "previous-copy"
+        self.dest.rename(backup)
+        self.assertEqual(self.invoke()["installation"], "installed")
+        report = self.invoke("--check")
+        self.assertEqual(report["installation"], "verified")
+        self.assertEqual(report["fallbacks"], {"mode": "disabled", "count": 0})
+        self.assertEqual((settings / "institution.json").read_bytes(), profile)
+        self.assertEqual((settings / "fallbacks.json").read_bytes(), b"[]\n")
+        self.assertEqual((backup / "SKILL.md").read_bytes(), old)
 
     def test_install_preserves_cite_it_and_resumes_existing_research(self):
         old = self.dest.parent / "cite-it"

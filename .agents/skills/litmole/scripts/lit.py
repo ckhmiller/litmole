@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import sys
+from tempfile import NamedTemporaryFile
 import uuid
 import warnings
 from urllib.parse import parse_qsl, quote, quote_plus, unquote, urlencode, urlsplit
@@ -142,9 +143,16 @@ def request_openalex():
     print("Saved to the system vault. Click the link in your OpenAlex email, then run doctor --online.")
 
 
+def normalized_field(field):
+    return re.sub(r"[\s_.-]", "", field).lower()
+
+
 def auth_field(field):
-    return field.strip().lower().replace("-", "").replace("_", "") in {
-        "apikey", "crossrefapikey", "key", "token", "accesstoken", "authorization", "password"
+    # Match credential names without rejecting pagination fields like pageToken.
+    key = normalized_field(field)
+    return key.endswith("apikey") or key in {
+        "key", "authorization", "password", "token", "accesstoken", "refreshtoken",
+        "sessiontoken", "authtoken", "xauthtoken", "oauthtoken", "idtoken", "apitoken", "bearertoken",
     }
 
 
@@ -233,7 +241,7 @@ def fetch(name, params, key, state, legacy=False, timeout=18):
         path = "/" + endpoint + ".json"
         params.setdefault("limit", "1")
 
-    headers = {"Accept": "application/json", "User-Agent": "litmole/1.1"}
+    headers = {"Accept": "application/json", "User-Agent": "litmole/1.2.0"}
     if key:
         if name in ("ncbi", "openfda"):
             params = {"api_key": key, **params}
@@ -292,13 +300,15 @@ def doctor(online=False):
             institution_status = "configured" if isinstance(name, str) and name.strip() else "invalid"
     except (Exception, SystemExit):
         institution_status = "invalid"
-    return {"apis": apis, "institution": institution_status}
+    mode, sites = fallback_config()
+    return {"apis": apis, "institution": institution_status,
+            "fallbacks": {"mode": mode, "count": len(sites)}}
 
 
 def https(url):
     u = urlsplit(url)
     if (u.scheme != "https" or not u.hostname or u.username is not None
-            or any(auth_field(key) for key, _ in parse_qsl(u.query))):
+            or any(auth_field(key) for key, _ in parse_qsl(u.query, keep_blank_values=True))):
         sys.exit("Expected a public HTTPS address with no credentials.")
     return u
 
@@ -322,6 +332,86 @@ def institution(args):
     print(PROFILE)
 
 
+def validate_sites(sites):
+    if not isinstance(sites, list) or not all(isinstance(s, str) for s in sites):
+        sys.exit("Expected a list of fallback URLs.")
+    if len(set(sites)) != len(sites):
+        sys.exit("Duplicate fallback URL.")
+    for index, site in enumerate(sites, 1):
+        try:
+            u = https(site)
+            if u.port == 0:
+                raise ValueError
+        except ValueError:
+            sys.exit(f"Invalid HTTPS address or port at fallback {index}.")
+        fields = [normalized_field(key) for key, _ in parse_qsl(u.query, keep_blank_values=True)]
+        if any(re.fullmatch(r"sig|signature|x(?:amz|goog)(?:signature|credential|securitytoken)"
+                            r"|clientsecret|auth|session(?:id)?|jwt", key) for key in fields):
+            sys.exit(f"Use a stable fallback URL without credentials or a signature at position {index}.")
+        literal = site.replace("{doi}", "").replace("{doi_path}", "")
+        if (re.search(r"[\s\\{}#\x00-\x1f\x7f]", literal) or "{" in u.netloc
+                or any("{" in key for key in fields)):
+            sys.exit(f"Invalid fallback {index}. Only use {{doi}} or {{doi_path}} in paths or query values. "
+                     "Omit fragments.")
+
+
+def fallback_config():
+    path = PROFILE.with_name("fallbacks.json")
+    # Only a missing directory entry enables the default. A dangling symlink
+    # or a file that disappears during the read must suspend fallback lookups.
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return "default", []
+    except OSError:
+        return "invalid", []
+    try:
+        sites = json.loads(path.read_text(encoding="utf-8-sig"))
+        validate_sites(sites)
+    except (OSError, ValueError, RecursionError, SystemExit):
+        return "invalid", []
+    return ("custom" if sites else "disabled"), sites
+
+
+def fallback(args):
+    path = PROFILE.with_name("fallbacks.json")
+    action = args.action
+    if action == "reset":
+        path.unlink(missing_ok=True)
+        return "default", []
+    if action in ("list", "add", "remove"):
+        mode, sites = fallback_config()
+        if mode == "invalid":
+            sys.exit("Invalid or unreadable fallbacks.json. Check the file or use fallback set, disable or reset.")
+        if action == "list":
+            return mode, sites
+        if action == "remove":
+            if not 1 <= args.index <= len(sites):
+                sys.exit("No such fallback. Positions start at 1. See fallback list.")
+            sites.pop(args.index - 1)
+        else:
+            sites.extend(args.urls)
+    else:
+        sites = args.urls if action == "set" else []
+    validate_sites(sites)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False)
+    try:
+        with tmp:
+            tmp.write(json.dumps(sites, ensure_ascii=False, indent=2) + "\n")
+        os.replace(tmp.name, path)
+    finally:
+        Path(tmp.name).unlink(missing_ok=True)
+    return ("custom" if sites else "disabled"), sites
+
+
+def fallback_route(site, doi):
+    if "{" not in site:
+        return {"mode": "search", "url": site}
+    url = site.replace("{doi}", quote(doi, safe="")).replace("{doi_path}", quote(doi, safe="/"))
+    return {"mode": "direct", "url": url}
+
+
 def access(doi, provider=None):
     doi = doi.strip()
     if re.match(r"^https?://(?:dx\.)?doi\.org/", doi, flags=re.I):
@@ -329,12 +419,20 @@ def access(doi, provider=None):
     if not re.fullmatch(r"10\.\d{4,9}/[^\s\x00-\x1f\x7f]+", doi):
         sys.exit("Expected a DOI.")
     info = profile()
+    # Only the separate, validated site list may supply fallback routes.
+    info.pop("fallbacks", None)
+    info.pop("fallback_error", None)
     info["article"] = "https://doi.org/" + quote(doi, safe="/")
     if "openurl" in info:
         u = https(info["openurl"])
         params = dict(parse_qsl(u.query, keep_blank_values=True))
         params.update(url_ver="Z39.88-2004", rft_id="info:doi/" + doi)
         info["lookup"] = u._replace(query=urlencode(params)).geturl()
+    mode, sites = fallback_config()
+    if mode != "default":
+        info["fallbacks"] = [fallback_route(site, doi) for site in sites]
+    if mode == "invalid":
+        info["fallback_error"] = "Invalid or unreadable fallbacks.json. No fallback sites will be used."
     if provider:
         print("Platform matching retired. Open the configured portal in a browser.", file=sys.stderr)
     return info
@@ -362,7 +460,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
     sub.add_parser("status", help="show key sources and institution, never values of keys")
-    diag = sub.add_parser("doctor", help="check key sources and institution status without showing values")
+    diag = sub.add_parser("doctor", help="check key sources, institution and fallback status without showing values")
     diag.add_argument("--online", action="store_true", help="try one fixed query per API, without verifying key ownership")
     sub.add_parser("setup", help="enter keys in a local terminal and save to the OS vault").add_argument(
         "service", nargs="?", choices=APIS)
@@ -377,7 +475,19 @@ def main():
     inst.add_argument("name")
     for opt in ("english", "federation", "portal", "openurl"):
         inst.add_argument("--" + opt)
-    route = sub.add_parser("access", help="show DOI, configured portal and OpenURL lookup offline")
+    fb = sub.add_parser("fallback", help="manage ordered full-text sites for this user",
+                        description="Use stable HTTPS URLs without credentials. Use {doi} for an encoded DOI, "
+                                    "{doi_path} to retain slashes, or a homepage for manual search. "
+                                    "A custom list replaces the skill default. No requests are made.")
+    actions = fb.add_subparsers(dest="action", required=True)
+    actions.add_parser("list", help="show the current mode and ordered URLs")
+    for action, help_text in (("set", "replace or reorder the list"), ("add", "append to the custom list")):
+        actions.add_parser(action, help=help_text).add_argument("urls", nargs="+", metavar="URL")
+    remove = actions.add_parser("remove", help="remove by position starting at 1. Removing the last site disables fallback")
+    remove.add_argument("index", type=int)
+    actions.add_parser("disable", help="clear the list and stop after institution access")
+    actions.add_parser("reset", help="clear the list and restore the skill default")
+    route = sub.add_parser("access", help="show DOI, portal, OpenURL and ordered fallback links offline")
     route.add_argument("doi")
     route.add_argument("provider", nargs="?", help=argparse.SUPPRESS)
     args = p.parse_args()
@@ -391,6 +501,9 @@ def main():
         api(args.service, args.params, args.legacy)
     elif args.command == "institution":
         institution(args)
+    elif args.command == "fallback":
+        mode, sites = fallback(args)
+        print(json.dumps({"mode": mode, "sites": sites}, ensure_ascii=False, indent=2))
     else:
         data = access(args.doi, args.provider) if args.command == "access" else {
             "keys": {name: credential(name)[1] for name in APIS}, "institution": profile()}

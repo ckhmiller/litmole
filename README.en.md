@@ -6,7 +6,7 @@
 
 **~3 KB of core instructions · 7 files · Zero required third-party packages**
 
-[简体中文](README.md) · [English](README.en.md) · [Download v1.1.0](https://github.com/ckhmiller/litmole/releases/tag/v1.1.0) · [Setup guide](INSTALL.md)
+[简体中文](README.md) · [English](README.en.md) · [Download v1.2.0](https://github.com/ckhmiller/litmole/releases/tag/v1.2.0) · [Setup guide](INSTALL.md)
 
 [![Codex Skill](https://img.shields.io/badge/Codex-Skill-202124)](https://developers.openai.com/codex/skills/)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3572A5)](INSTALL.md)
@@ -17,27 +17,33 @@
 
 **LitMole** traces a scientific claim to the equation, experiment or figure behind it. Its name pairs *literature* with a mole, a small animal that digs deep. It uses the search and reading tools already available in Codex to investigate niche questions, compare experiments and check prior work.
 
-The entire skill is about **42 KB**. To check a formula in a paper you supply, Codex can follow the [core instructions](.agents/skills/litmole/SKILL.md) without creating an archive. For a deeper review, it loads the relevant workflow, runs queries and saves evidence as needed. No background service or local database is required.
+## Why use LitMole?
+
+- **Lightweight setup.** The entire skill is about 50 KB and needs no background service or local database. For a quick unit check, Codex starts with the [core instructions](.agents/skills/litmole/SKILL.md) and your paper. It loads the full workflow for deeper research.
+- **Automated full-text retrieval.** Codex checks local and open copies first, then tries [institutional access and fallback libraries](#sources-and-access) according to your settings. It downloads accessible PDFs as needed and reopens them to verify the title, DOI and text. You handle sign-in and verification.
+- **Deeper searches for niche topics.** Codex tries older names and terms from related fields to find papers a keyword search might miss. It follows references back to original studies and checks later papers for corrections and counterexamples.
+- **Evidence you can verify.** Key claims come with page, equation, figure or table numbers. Codex records experimental conditions and distinguishes direct measurements from inverse estimates, fitted values and simulations. It flags papers where only the abstract was available.
+- **Reviews you can resume.** Search history, evidence and open leads [stay in your project](#keep-your-research-in-your-project). Use the run ID to pick up where you left off, even in a new conversation.
 
 ## Install with one prompt
 
 Open **your research project** in Codex and send this prompt.
 
 ```text
-Follow https://github.com/ckhmiller/litmole/blob/v1.1.0/INSTALL.md to install LitMole in this project, configure and test all four APIs online, preserve my settings and report the results and any steps that require me.
+Follow https://github.com/ckhmiller/litmole/blob/v1.2.0/INSTALL.md to install LitMole in this project, configure and test all four APIs online, preserve my settings and report the results and any steps that require me.
 ```
 
 Requires Python 3.11+. The basic installation uses only the standard library. It picks up existing environment variables and available system credentials, then tries public queries where keys are missing. Some features need a key, email activation or an institutional login. **Keep keys out of chat.**
 
-**Upgrading from cite-it?** Run the same prompt in your existing project and use `$litmole` to resume your review. Your archives and credentials carry over. [Upgrade and shared links](INSTALL.md#upgrade)
+**Already using LitMole?** The installer preserves existing copies. Follow the [upgrade and rollback guide](INSTALL.md#upgrade) for independent installations or shared links. If you only have cite-it, use the prompt above and resume your existing reviews with `$litmole`.
 
 <details>
 <summary>Single-file and offline installation</summary>
 
-Download [litmole-1.1.0.pyz](https://github.com/ckhmiller/litmole/releases/download/v1.1.0/litmole-1.1.0.pyz) and [SHA256SUMS](https://github.com/ckhmiller/litmole/releases/download/v1.1.0/SHA256SUMS). Follow the [setup guide](INSTALL.md) to check the digest. Run this from your project root with the installer in the same directory.
+Download [litmole-1.2.0.pyz](https://github.com/ckhmiller/litmole/releases/download/v1.2.0/litmole-1.2.0.pyz) and [SHA256SUMS](https://github.com/ckhmiller/litmole/releases/download/v1.2.0/SHA256SUMS). Follow the [setup guide](INSTALL.md) to check the digest. Run this from your project root with the installer in the same directory.
 
 ```sh
-python -E -B litmole-1.1.0.pyz --project . --online
+python -E -B litmole-1.2.0.pyz --project . --online
 ```
 
 Omit `--online` for offline installation. The installed copy lives in `.agents/skills/litmole/` and works after you move the installer. A repeat run verifies the files and stops if it finds a different version. If the skill does not appear, restart Codex.
@@ -57,7 +63,11 @@ A paper might measure temperature directly and infer resistance from a model. To
 | Check prior work | Closest precedents, first public versions, feature overlap, counterexamples and gaps in coverage |
 | Resume a review | Searches already run, citation trails followed, evidence to check and the next step for each run |
 
-For deep investigations, LitMole guides Codex to search across terminology, mechanisms and measurement methods, cross-check records and follow both references and citing papers for two rounds. It can stop early when no new high-relevance work turns up. Abstract-only evidence, failed access and zero results are recorded separately.
+LitMole defaults to a deep investigation for difficult research problems, questions about whether a finding holds generally, novelty checks and research gaps. If a quick check reveals missing or conflicting evidence that could affect the answer, Codex investigates further within your stated scope.
+
+Codex searches by topic, mechanism and measurement method, cross-checks records across databases and examines the original papers for evidence and counterexamples. It traces citations for two rounds by default, checking both references and citing papers in each round. A branch can end early if both directions yield only repeated citations. If the second round uncovers an original experiment that could overturn the conclusion, Codex keeps following that lead.
+
+If the citation trail ends with a key question unresolved, Codex tries another search strategy or method. It distinguishes abstract-only evidence, access failures, partial coverage and zero results, and explains why it stopped and what evidence is still missing.
 
 ## Sources and access
 
@@ -70,7 +80,7 @@ For deep investigations, LitMole guides Codex to search across terminology, mech
 
 You can explicitly authorize a request for an OpenAlex key using your email address. The helper saves the key in your system vault. Activate it via the email from OpenAlex. See the [setup guide](INSTALL.md) for local key entry, other services and institutional access.
 
-Codex looks for local and open copies before trying a configured library portal. Availability depends on access rights. A source with uncertain redistribution rights gets a separate **【授权状态未确认】** label, meaning authorization is unconfirmed.
+Codex checks local copies, open versions and institutional access first. You can [configure multiple fallback sites](INSTALL.md#fallbacks), including self-hosted libraries. Codex checks them in order until it verifies the requested version. Your list replaces the default source. You can also disable fallbacks. A source with uncertain redistribution rights gets a separate **【授权状态未确认】** label, meaning authorization is unconfirmed.
 
 ## Keep your research in your project
 
@@ -79,12 +89,35 @@ Quick checks usually leave no archive. Deep reviews use `文献调研/<topic>/<r
 | File | Contents |
 | --- | --- |
 | `研究任务.md` | Question, scope and exclusions |
-| `调研进度.md` | Progress, open questions and next steps |
+| `调研进度.md` | Searches, reasons for continuing or stopping, open leads and next steps |
 | `证据记录.md` | Claims and locations in the original text |
 | `文献索引.jsonl` | Records, versions and verification status |
 | `原始文献/` | Saved copies and relevant screenshots |
 
-Ask Codex to “Use $litmole to list my reviews and resume the thermal contact resistance study.” A fresh investigation gets its own ID. Normal deletion is reversible. You can request a report in `调研报告.md`. Consider adding `文献调研/` to your research project's `.gitignore` before sharing it.
+Ask Codex to “Use $litmole to list my reviews and resume the thermal contact resistance study.” Codex checks the latest evidence and picks up open leads. A fresh investigation gets its own ID. You can request a report in `调研报告.md`. Consider adding `文献调研/` to your research project's `.gitignore` before sharing it.
+
+### How to delete or restore a review
+
+Open the original research project in Codex and ask for the run ID.
+
+> Use $litmole to list the reviews in this project. Show the topic, creation time, progress and full run ID for each.
+
+One topic can have several runs. Identify the one you want and replace `20261221-a1b2c3d4` below with its **full run ID**. Select one run at a time.
+
+| Action | Prompt for Codex |
+| --- | --- |
+| Delete a review | Use $litmole to move run `20261221-a1b2c3d4` to the trash. |
+| View the trash | Use $litmole to list the reviews in this project's trash with their full run IDs. |
+| Undo deletion | Use $litmole to restore run `20261221-a1b2c3d4` from the trash. |
+| Preview permanent deletion | Use $litmole to preview permanent deletion of run `20261221-a1b2c3d4` from the trash. Wait for my confirmation. |
+
+**You can restore a run from LitMole's trash.** LitMole moves the entire run to `文献调研/.回收站/<run-id>/` in your project. This frees no disk space, and the trash never empties automatically. If the original location is occupied, LitMole stops the restore and leaves both locations untouched.
+
+**Permanent deletion cannot be undone.** LitMole can permanently delete only runs in its trash. Check the full path, run ID and file count in the preview before replying “I confirm permanent deletion of run `20261221-a1b2c3d4`.” If the file list changes, preview and confirm again.
+
+These actions cover everything in the run folder, including reports, papers and screenshots. Other runs, originals and exports outside that folder, and chat history stay intact. [Archive commands (in Chinese)](.agents/skills/litmole/references/research-workflow.md#存档操作)
+
+> **You can also delete a run manually.** If the review is still running, stop it first. Open `文献调研/<topic>/` in your file manager and delete only the **folder named after the run ID**. Deleting the parent topic folder removes every run inside it. Manual deletion bypasses LitMole's trash, so recovery depends on your system's trash or backups.
 
 ## Contributing
 
