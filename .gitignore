@@ -1,0 +1,32 @@
+# Research projects and local downloads
+/output/
+/dist/
+文献调研/
+*.pdf
+*.pyz
+*.zip
+
+# Local accounts, settings and browser sessions
+.env
+.env.*
+*.pem
+*.key
+institution.json
+credentials*.json
+secrets*.json
+.playwright-mcp/
+.playwright/
+.codex/
+.aws/
+
+# Development tools
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.coverage
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

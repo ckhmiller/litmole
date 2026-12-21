@@ -1,0 +1,34 @@
+name: Test and package
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -B -m unittest discover -s tests
+      - run: python -B build_release.py
+      - run: python -B build_release.py --check
+      - uses: actions/upload-artifact@v7
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
+        with:
+          name: cite-it-release
+          path: |
+            output/cite-it-*.pyz
+            output/cite-it-*-source.zip
+            output/cite-it.zip
+            output/SHA256SUMS
+          if-no-files-found: error
