@@ -4,14 +4,13 @@ from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 import sys
-from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZipInfo
 
-from link_skill import NAME, REQUIRED_FILES, SOURCE, VERSION
+from link_skill import NAME, REQUIRED_FILES, SOURCE, VERSION, staging_directory
 
 
 ROOT = Path(__file__).resolve().parent
-PREFIX = f"cite-it-{VERSION}"
+PREFIX = f"{NAME}-{VERSION}"
 INSTALLER_FILES = ("install.py", "link_skill.py")
 REPOSITORY_FILES = (
     ".gitattributes",
@@ -73,8 +72,7 @@ def artifacts():
 def build(output: Path) -> tuple[Path, ...]:
     packages = artifacts()
     output.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=output) as directory:
-        staging = Path(directory)
+    with staging_directory(output) as staging:
         for name, data in packages.items():
             (staging / name).write_bytes(data)
         for name in packages:

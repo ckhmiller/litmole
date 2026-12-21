@@ -2,13 +2,11 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZipFile
 
-from link_skill import NAME, REQUIRED_FILES, SOURCE, VERSION, project_destination
+from link_skill import NAME, REQUIRED_FILES, SOURCE, VERSION, project_destination, staging_directory
 
 
 def read_skill(root, relative):
@@ -43,8 +41,8 @@ def install(dest, files, check):
         raise FileNotFoundError(f"Not installed: {dest}")
     dest.parent.mkdir(parents=True, exist_ok=True)
     # A failed copy must not leave a partially installed skill for Codex to discover.
-    with TemporaryDirectory(dir=dest.parent) as temp:
-        staged = Path(temp) / NAME
+    with staging_directory(dest.parent) as temp:
+        staged = temp / NAME
         for relative, data in files.items():
             path = staged / relative
             path.parent.mkdir(parents=True, exist_ok=True)

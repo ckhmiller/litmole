@@ -1,9 +1,12 @@
 """为指定项目链接本仓库的 cite-it 技能。仅修改指定项目。"""
 
 import argparse
+from contextlib import contextmanager
 import os
 from pathlib import Path
+import shutil
 import sys
+from uuid import uuid4
 
 
 NAME = "cite-it"
@@ -18,6 +21,20 @@ REQUIRED_FILES = (
     "references/research-workflow.md",
     "references/fulltext-access.md",
 )
+
+
+@contextmanager
+def staging_directory(parent):
+    # Windows preserves ACLs on rename. Inherit the destination directory's ACL
+    # instead of moving files out of an owner-only TemporaryDirectory.
+    root = parent.resolve(strict=True)
+    staging = root / f".{NAME}-{uuid4().hex}"
+    staging.mkdir()
+    try:
+        yield staging
+    finally:
+        if staging.resolve() == staging and staging.parent == root:
+            shutil.rmtree(staging)
 
 
 def create_link(dest):
