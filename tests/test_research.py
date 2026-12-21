@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 
-DEFAULT_SKILL = Path(__file__).resolve().parents[1] / ".agents/skills/cite-it"
+DEFAULT_SKILL = Path(__file__).resolve().parents[1] / ".agents/skills/litmole"
 SCRIPT = Path(os.getenv("LITERATURE_SKILL_DIR", DEFAULT_SKILL)).resolve() / "scripts/research.py"
 
 

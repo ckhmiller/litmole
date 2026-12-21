@@ -1,0 +1,4 @@
+interface:
+  display_name: "LitMole"
+  short_description: "Lightweight literature research and evidence tracing"
+  default_prompt: "Use $litmole to trace a scientific claim to the original evidence, identify counterexamples and flag anything you could not verify."

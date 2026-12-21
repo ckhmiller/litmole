@@ -1,4 +1,4 @@
-"""Build or verify the cite-it release from an explicit list of public files."""
+"""Build or verify the LitMole release from an explicit list of public files."""
 import argparse
 from hashlib import sha256
 from io import BytesIO

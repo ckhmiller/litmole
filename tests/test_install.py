@@ -76,6 +76,29 @@ class Installer(unittest.TestCase):
         self.assertEqual(self.invoke("--check")["installation"], "verified")
         self.assertEqual(self.invoke(installer=ROOT / "install.py")["installation"], "verified")
 
+    def test_install_preserves_cite_it_and_resumes_existing_research(self):
+        old = self.dest.parent / "cite-it"
+        run = self.project / "文献调研" / "旧课题" / "20260101-1234abcd"
+        meta = {"id": run.name, "topic": run.parent.name, "created": "2026-01-01T10:00:00+08:00"}
+        files = {
+            old / "SKILL.md": "# 旧版技能",
+            old / "notes.md": "用户笔记",
+            run / ".research.json": json.dumps(meta),
+            run / "研究任务.md": "追溯公式来源",
+            run / "调研进度.md": "继续核对 P001",
+            run / "文献索引.jsonl": '{"id":"P001","title":"示例","status":"仅见摘要"}',
+            run / "证据记录.md": "## P001",
+        }
+        for path, text in files.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        self.assertEqual(self.invoke()["installation"], "installed")
+        result = self.invoke("resume", run.name, installer=self.dest / "scripts" / "research.py")
+        self.assertEqual((result["id"], Path(result["path"])), (run.name, run))
+        self.assertEqual((result["task"], result["progress"]), ("追溯公式来源", "继续核对 P001"))
+        for path, text in files.items():
+            self.assertEqual(path.read_text(encoding="utf-8"), text)
+
     def test_modified_local_helper_is_neither_executed_nor_replaced(self):
         self.invoke(installer=ROOT / "install.py")
         helper = self.dest / "scripts" / "lit.py"

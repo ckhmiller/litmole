@@ -13,7 +13,7 @@ from urllib.parse import parse_qs, quote, quote_plus, urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL = Path(os.getenv("LITERATURE_SKILL_DIR", ROOT / ".agents/skills/cite-it"))
+SKILL = Path(os.getenv("LITERATURE_SKILL_DIR", ROOT / ".agents/skills/litmole"))
 spec = importlib.util.spec_from_file_location("lit", SKILL / "scripts/lit.py")
 lit = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(lit)

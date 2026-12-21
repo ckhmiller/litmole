@@ -1,4 +1,4 @@
-"""为指定项目链接本仓库的 cite-it 技能。仅修改指定项目。"""
+"""为指定项目链接本仓库的 LitMole 技能。仅修改指定项目。"""
 
 import argparse
 from contextlib import contextmanager
@@ -9,8 +9,8 @@ import sys
 from uuid import uuid4
 
 
-NAME = "cite-it"
-VERSION = "1.0.0"
+NAME = "litmole"
+VERSION = "1.1.0"
 SOURCE = Path(__file__).resolve().parent / ".agents" / "skills" / NAME
 REQUIRED_FILES = (
     "SKILL.md",

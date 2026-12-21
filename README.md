@@ -1,6 +1,6 @@
 <div align="center">
 
-# cite-it
+# LitMole
 
 **给 Codex 的轻量级文献调研 Skill**
 
@@ -8,47 +8,49 @@ A lightweight Codex skill for tracing scientific claims back to the evidence.
 
 **约 3 KB 核心指令 · 7 个文件 · 零必装第三方依赖**
 
-[简体中文](README.md) · [English](README.en.md) · [下载 v1.0.0](https://github.com/ckhmiller/cite-it/releases/tag/v1.0.0) · [安装与配置](INSTALL.md)
+[简体中文](README.md) · [English](README.en.md) · [下载 v1.1.0](https://github.com/ckhmiller/litmole/releases/tag/v1.1.0) · [安装与配置](INSTALL.md)
 
 [![Codex Skill](https://img.shields.io/badge/Codex-Skill-202124)](https://developers.openai.com/codex/skills/)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3572A5)](INSTALL.md)
 [![MIT](https://img.shields.io/badge/License-MIT-187554)](LICENSE)
-[![Tests](https://github.com/ckhmiller/cite-it/actions/workflows/ci.yml/badge.svg)](https://github.com/ckhmiller/cite-it/actions/workflows/ci.yml)
+[![Tests](https://github.com/ckhmiller/litmole/actions/workflows/ci.yml/badge.svg)](https://github.com/ckhmiller/litmole/actions/workflows/ci.yml)
 
 </div>
 
-**cite-it** 帮你从一句科研判断，追到原文里的那条公式、那组数据。它复用 Codex 已有的搜索和阅读能力，适合冷门课题、实验复核和创新性调查。
+**LitMole** 帮你从一句科研判断，追到原文里的那条公式、那组数据。名字里的 Lit 取自 literature（文献），Mole 是擅长挖掘的小鼹鼠。它复用 Codex 已有的搜索和阅读能力，适合冷门课题、实验复核和创新性调查。
 
-整个技能约 **42 KB**。查一条公式时，Codex 只需按[核心指令](.agents/skills/cite-it/SKILL.md)核对你给的论文，默认不建档。要追踪几十篇引用时，再按需读取调研流程、调用检索脚本、保存证据与进度。无需常驻服务或本地数据库。
+整个技能约 **42 KB**。查一条公式时，Codex 只需按[核心指令](.agents/skills/litmole/SKILL.md)核对你给的论文，默认不建档。要追踪几十篇引用时，再按需读取调研流程、调用检索脚本、保存证据与进度。无需常驻服务或本地数据库。
 
 ## 一句话安装
 
 在 Codex 中打开**要做研究的项目**，把下面这句话发给它。
 
 ```text
-请按 https://github.com/ckhmiller/cite-it/blob/v1.0.0/INSTALL.md 在当前项目安装 cite-it，自动配置并联网检查四个 API，保留已有设置，只告诉我检查结果和需要我本人完成的步骤。
+请按 https://github.com/ckhmiller/litmole/blob/v1.1.0/INSTALL.md 在当前项目安装 LitMole，自动配置并联网检查四个 API，保留已有设置，只告诉我检查结果和需要我本人完成的步骤。
 ```
 
 需要 Python 3.11+。基础安装只用标准库，自动识别环境变量和可用的系统凭据，缺少密钥时尝试公开查询。需要密钥的功能、邮箱激活和机构登录会单独提示。**请勿把密钥发进对话。**
 
+**从 cite-it 升级**时，在原项目运行同一句安装指令，再用 `$litmole` 继续调研。已有存档和凭据可直接沿用。[旧版与共享链接说明](INSTALL.md#upgrade)
+
 <details>
 <summary>也可以下载单文件安装器，或完全离线安装</summary>
 
-把 [cite-it-1.0.0.pyz](https://github.com/ckhmiller/cite-it/releases/download/v1.0.0/cite-it-1.0.0.pyz) 和 [SHA256SUMS](https://github.com/ckhmiller/cite-it/releases/download/v1.0.0/SHA256SUMS) 下载到本机，按[安装指南](INSTALL.md)核对校验值。以下命令假设安装器位于科研项目根目录。
+把 [litmole-1.1.0.pyz](https://github.com/ckhmiller/litmole/releases/download/v1.1.0/litmole-1.1.0.pyz) 和 [SHA256SUMS](https://github.com/ckhmiller/litmole/releases/download/v1.1.0/SHA256SUMS) 下载到本机，按[安装指南](INSTALL.md)核对校验值。以下命令假设安装器位于科研项目根目录。
 
 ```sh
-python -E -B cite-it-1.0.0.pyz --project . --online
+python -E -B litmole-1.1.0.pyz --project . --online
 ```
 
-去掉 `--online` 即可离线安装。文件位于 `.agents/skills/cite-it/`，安装后可以移走安装器。重跑会核验已有文件，发现不同版本会停止并保留原文件。若技能列表未刷新，重启 Codex。
+去掉 `--online` 即可离线安装。文件位于 `.agents/skills/litmole/`，安装后可以移走安装器。重跑会核验已有文件，发现不同版本会停止并保留原文件。若技能列表未刷新，重启 Codex。
 
 </details>
 
 ## 先试一个问题
 
-> 用 $cite-it 调研，金属接触面的压力升高时，界面热阻一定会下降吗？只纳入直接测量的实验。列出材料、压力范围和原文图表号，单独列出反例、反演结果和仅见摘要的论文。
+> 用 $litmole 调研，金属接触面的压力升高时，界面热阻一定会下降吗？只纳入直接测量的实验。列出材料、压力范围和原文图表号，单独列出反例、反演结果和仅见摘要的论文。
 
-这个问题里，**温差是直接测得的，热阻也一定是直接测得的吗？** cite-it 会让 Codex 回到实验方法和计算公式，核对作者究竟测了什么、又推算了什么。
+这个问题里，**温差是直接测得的，热阻也一定是直接测得的吗？** LitMole 会让 Codex 回到实验方法和计算公式，核对作者究竟测了什么、又推算了什么。
 
 | 研究任务 | 你可以检查的结果 |
 | --- | --- |
@@ -84,11 +86,11 @@ python -E -B cite-it-1.0.0.pyz --project . --online
 原始文献/         本次保存的原件和必要截图
 ```
 
-下次可以说「用 $cite-it 列出调研存档，继续上次的界面热阻研究」。独立重做会生成新编号，普通删除可恢复。可以按需生成 `调研报告.md`。公开科研项目前，建议把 `文献调研/` 加入该项目的 `.gitignore`。
+下次可以说「用 $litmole 列出调研存档，继续上次的界面热阻研究」。独立重做会生成新编号，普通删除可恢复。可以按需生成 `调研报告.md`。公开科研项目前，建议把 `文献调研/` 加入该项目的 `.gitignore`。
 
 ## 参与开发
 
-[技能指令](.agents/skills/cite-it/SKILL.md) · [调研与存档流程](.agents/skills/cite-it/references/research-workflow.md) · [全文访问](.agents/skills/cite-it/references/fulltext-access.md) · [发布说明](RELEASE.md) · [提交问题](https://github.com/ckhmiller/cite-it/issues)
+[技能指令](.agents/skills/litmole/SKILL.md) · [调研与存档流程](.agents/skills/litmole/references/research-workflow.md) · [全文访问](.agents/skills/litmole/references/fulltext-access.md) · [发布说明](RELEASE.md) · [提交问题](https://github.com/ckhmiller/litmole/issues)
 
 ```sh
 python -B -m unittest discover -s tests

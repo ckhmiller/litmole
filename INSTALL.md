@@ -1,30 +1,30 @@
-# Install cite-it · 安装指南
+# Install LitMole · 安装指南
 
-[中文首页](README.md) · [English overview](README.en.md) · [v1.0.0](https://github.com/ckhmiller/cite-it/releases/tag/v1.0.0)
+[中文首页](README.md) · [English overview](README.en.md) · [v1.1.0](https://github.com/ckhmiller/litmole/releases/tag/v1.1.0)
 
 ## Agent 安装步骤 · Agent instructions
 
-**安装到用户正在研究的项目。** 默认只写入该项目的 `.agents/skills/cite-it/`。使用 Python 3.11+，不需要注册账号、安装服务或修改全局 Codex 配置。用户要求联网时加 `--online`，离线时使用已有文件并省略该选项。
+**安装到用户正在研究的项目。** 默认只写入该项目的 `.agents/skills/litmole/`。使用 Python 3.11+，不需要注册账号、安装服务或修改全局 Codex 配置。用户要求联网时加 `--online`，离线时使用已有文件并省略该选项。
 
 1. **Find the target.** Record the absolute path of the user's current research project before downloading anything. Use an available Python 3.11+ interpreter (`python`, `python3` or `py -3`). Keep the download in a separate temporary directory. Preserve other skills, settings and research files.
-2. **Choose one source.** If the user supplied a trusted checkout or extracted source release, use its `install.py` below. Otherwise download [cite-it-1.0.0.pyz](https://github.com/ckhmiller/cite-it/releases/download/v1.0.0/cite-it-1.0.0.pyz) and [SHA256SUMS](https://github.com/ckhmiller/cite-it/releases/download/v1.0.0/SHA256SUMS) from the same release. Check the installer digest before running it. Stop on a mismatch. If GitHub release assets are unavailable, use the tagged [source tree](https://github.com/ckhmiller/cite-it/tree/v1.0.0) and its `install.py`.
+2. **Choose one source.** If the user supplied a trusted checkout or extracted source release, use its `install.py` below. Otherwise download [litmole-1.1.0.pyz](https://github.com/ckhmiller/litmole/releases/download/v1.1.0/litmole-1.1.0.pyz) and [SHA256SUMS](https://github.com/ckhmiller/litmole/releases/download/v1.1.0/SHA256SUMS) from the same release. Check the installer digest before running it. Stop on a mismatch. If GitHub release assets are unavailable, use the tagged [source tree](https://github.com/ckhmiller/litmole/tree/v1.1.0) and its `install.py`.
 3. **Install and verify.** Run one command below from the download or source directory, replacing `PROJECT` with the recorded path. Include `--online` only when online checks were requested. Installation verifies every required file. A second run with `--check` only verifies the files and reports configuration.
 4. **Read the JSON.** Report the installation location, each provider's key source and query status, and whether an institution is configured. A successful exit does not imply every service is reachable. Preserve existing credentials and library settings. Use the options below only for requested changes.
-5. **Finish in the user's language.** Give the user a short summary, any necessary personal steps and one example using `$cite-it`. If Codex has not detected the skill, restart it. Do not start a research run during setup.
+5. **Finish in the user's language.** Give the user a short summary, any necessary personal steps and one example using `$litmole`. If Codex has not detected the skill, restart it. Do not start a research run during setup.
 
 ### 核对安装器 · Verify the download
 
 在下载目录执行以下命令。校验值应与 `SHA256SUMS` 中同名文件的记录一致。This checks file integrity. Use a release source you trust.
 
 ```sh
-python -I -c "import hashlib,pathlib,sys; p=pathlib.Path('cite-it-1.0.0.pyz'); line=hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name; sys.exit(0 if line in pathlib.Path('SHA256SUMS').read_text('ascii').splitlines() else 'Checksum mismatch')"
+python -I -c "import hashlib,pathlib,sys; p=pathlib.Path('litmole-1.1.0.pyz'); line=hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name; sys.exit(0 if line in pathlib.Path('SHA256SUMS').read_text('ascii').splitlines() else 'Checksum mismatch')"
 ```
 
 ### 二选一 · Run one command
 
 ```sh
 # Single-file installer
-python -E -B cite-it-1.0.0.pyz --project "PROJECT" --online
+python -E -B litmole-1.1.0.pyz --project "PROJECT" --online
 
 # Source checkout
 python -E -B install.py --project "PROJECT" --online
@@ -39,8 +39,8 @@ The destination must exist as a project. Existing installations are preserved on
 以下命令在科研项目根目录执行。Run from the research project root.
 
 ```sh
-python -E -B -P .agents/skills/cite-it/scripts/lit.py doctor
-python -E -B -P .agents/skills/cite-it/scripts/lit.py doctor --online
+python -E -B -P .agents/skills/litmole/scripts/lit.py doctor
+python -E -B -P .agents/skills/litmole/scripts/lit.py doctor --online
 ```
 
 - 安装器和检索脚本优先读取下表的环境变量，再查系统凭据库，无密钥时尝试匿名查询。环境变量需要对运行 Codex 的进程可见。无需创建 `.env`。
@@ -63,7 +63,7 @@ Only install the optional dependency if the user wants vault storage or an OpenA
 
 ```sh
 python -m pip install keyring
-python -E -B -P .agents/skills/cite-it/scripts/lit.py setup
+python -E -B -P .agents/skills/litmole/scripts/lit.py setup
 ```
 
 ### 授权申请 OpenAlex · Opt-in OpenAlex request
@@ -73,13 +73,27 @@ python -E -B -P .agents/skills/cite-it/scripts/lit.py setup
 Only run this command with explicit permission to send the user's own email address to OpenAlex. A general setup request does not authorize registration. Use `OPENALEX_EMAIL` or let the user enter the address locally. Never guess an address. The user activates the key by email. Do not automatically retry a failed request.
 
 ```sh
-python -E -B -P .agents/skills/cite-it/scripts/lit.py request-openalex
+python -E -B -P .agents/skills/litmole/scripts/lit.py request-openalex
 ```
 
-## 机构与升级 · Libraries and upgrades
+## 机构访问 · Libraries
 
 - **机构访问**只在用户明确要求时设置。用 `lit.py institution "校名" --portal "图书馆公开 HTTPS 入口"`，可附 `--openurl`。更换会替换当前用户的整份机构配置。登录、验证码和多因素验证由本人完成。
-- **Libraries** are optional. Set or replace the entire per-user institution profile only on explicit request, using public HTTPS routes. The user handles sign-in and MFA. See [full-text access](.agents/skills/cite-it/references/fulltext-access.md).
-- **原用户**可以沿用 `literature-research` 的存档、机构配置与凭据。新版使用 `$cite-it` 和独立目录。旧版共享链接依赖旧路径，迁移后请重新链接。保留用户的旧目录，避免覆盖本地修改。
-- **Existing users** can reuse earlier archives, profiles and vault entries. Keep a backup of local changes before switching versions. For a persistent source checkout shared across projects, run `python link_skill.py "PROJECT"` and `python link_skill.py --check "PROJECT"` from its root. Keep that checkout in place.
-- **纯技能 ZIP** 可解压到项目的 `.agents/skills/` 下，确保只有一层 `cite-it/`，自行运行 `doctor`。**Skill-only ZIP** users can extract [cite-it.zip](https://github.com/ckhmiller/cite-it/releases/download/v1.0.0/cite-it.zip) into `.agents/skills/` if no same-name item exists, then run `doctor`.
+- **Libraries** are optional. Set or replace the entire per-user institution profile only on explicit request, using public HTTPS routes. The user handles sign-in and MFA. See [full-text access](.agents/skills/litmole/references/fulltext-access.md).
+
+<a id="upgrade"></a>
+
+## 升级与共享链接 · Upgrading and shared links
+
+**cite-it 自 v1.1.0 起更名为 LitMole。** 在原科研项目安装新版后，用 `$litmole` 调用。安装器只写入 `.agents/skills/litmole/`，保留原有的 `cite-it/` 或 `literature-research/`。存档、机构配置与凭据无需搬移。两版并存时建议显式指定 `$litmole`。旧版共享链接指向已改名的源码目录，更新源码后请重新建立链接。
+
+**cite-it is now LitMole.** Install v1.1.0 in the same research project. Use `$litmole` explicitly if both versions are present. The installer leaves the old skill intact and reuses your research archives, institution profile and vault entries. Shared links point to a specific source directory. After updating an older checkout, recreate the link under the new name.
+
+- **多项目共享**时，请在长期保留的源码仓库根目录运行下面两条命令。For a persistent checkout shared across projects, run these commands from its root and keep the checkout in place.
+
+```sh
+python link_skill.py "PROJECT"
+python link_skill.py --check "PROJECT"
+```
+
+- **纯技能 ZIP** 可解压到项目的 `.agents/skills/` 下，确保只有一层 `litmole/`，自行运行 `doctor`。**Skill-only ZIP** users can extract [litmole.zip](https://github.com/ckhmiller/litmole/releases/download/v1.1.0/litmole.zip) into `.agents/skills/` if no same-name item exists, then run `doctor`.

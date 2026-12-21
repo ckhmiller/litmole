@@ -1,4 +1,4 @@
-"""Optional helper for cite-it. Use --help for commands."""
+"""Optional helper for LitMole. Use --help for commands."""
 import argparse
 import getpass
 import http.client
@@ -233,7 +233,7 @@ def fetch(name, params, key, state, legacy=False, timeout=18):
         path = "/" + endpoint + ".json"
         params.setdefault("limit", "1")
 
-    headers = {"Accept": "application/json", "User-Agent": "cite-it/1.0"}
+    headers = {"Accept": "application/json", "User-Agent": "litmole/1.1"}
     if key:
         if name in ("ncbi", "openfda"):
             params = {"api_key": key, **params}

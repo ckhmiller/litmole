@@ -16,7 +16,7 @@ class Distribution(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.output = Path(cls.enterClassContext(TemporaryDirectory())) / "release"
-        cls.prefix = f"cite-it-{VERSION}"
+        cls.prefix = f"{NAME}-{VERSION}"
         build_release.build(cls.output)
 
     def test_release_contents_and_checksums(self):

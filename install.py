@@ -1,4 +1,4 @@
-"""Install or check cite-it in one research project. API probes are opt-in."""
+"""Install or check LitMole in one research project. API probes are opt-in."""
 import argparse
 import json
 import os
@@ -71,18 +71,18 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--version", action="version", version=f"cite-it {VERSION}")
+    parser.add_argument("--version", action="version", version=f"{NAME} {VERSION}")
     parser.add_argument("--project", default=".", help="existing project directory (default: current)")
     parser.add_argument("--check", action="store_true", help="verify without installing or overwriting")
     parser.add_argument("--online", action="store_true", help="test a fixed query on each API")
     args = parser.parse_args()
     if sys.version_info < (3, 11):
-        parser.exit(1, "cite-it requires Python 3.11 or newer.\n")
+        parser.exit(1, "LitMole requires Python 3.11 or newer.\n")
     try:
         dest = project_destination(args.project)
         status = install(dest, payload(), args.check)
     except (BadZipFile, KeyError, OSError, ValueError, RuntimeError) as exc:
-        parser.exit(1, f"cite-it: {exc}\n")
+        parser.exit(1, f"{NAME}: {exc}\n")
     try:
         report = diagnostics(dest, args.online)
     except (OSError, subprocess.SubprocessError, ValueError):

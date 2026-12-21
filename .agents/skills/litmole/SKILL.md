@@ -1,5 +1,5 @@
 ---
-name: cite-it
+name: litmole
 description: 文献调研、冷门科研问题深挖、公式与实验依据溯源、研究现状和创新性核查。也用于继续、重做、列出、删除或恢复本地文献调研存档。Use for literature reviews, tracing equations and experimental evidence, prior work searches and resuming research. Skip translation, formatting and simple DOI lookups.
 ---
 

@@ -1,6 +1,6 @@
-# cite-it
+# LitMole
 
-面向 Codex，以冷门领域的科研问题攻关为主，兼顾研究现状梳理和创新性核查。具体流程见 [SKILL.md](.agents/skills/cite-it/SKILL.md)。
+面向 Codex，以冷门领域的科研问题攻关为主，兼顾研究现状梳理和创新性核查。具体流程见 [SKILL.md](.agents/skills/litmole/SKILL.md)。
 
 ## 设计原则
 
@@ -11,7 +11,7 @@
 
 ## 安装与维护
 
-用户要安装本项目时，按 [INSTALL.md](INSTALL.md) 在指定的科研项目内配置并验证。避免把临时下载目录当成目标。使用 `$cite-it` 调用，安装不会启动调研。
+用户要安装本项目时，按 [INSTALL.md](INSTALL.md) 在指定的科研项目内配置并验证。避免把临时下载目录当成目标。使用 `$litmole` 调用，安装不会启动调研。
 
 发布前按 `link_skill.py` 的 `REQUIRED_FILES` 和 `build_release.py` 的源码清单检查新增文件。根目录与技能中的 MIT 许可证应一致。在仓库根目录运行以下命令。
 
